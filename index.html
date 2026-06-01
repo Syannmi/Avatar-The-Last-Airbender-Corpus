@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avatar: The Last Airbender Corpus</title>
+  <script src="data/atla_corpus.js"></script>
+  <style>
+    :root {
+      --tiffany: #0ABAB5;
+      --tiffany-dark: #008F8A;
+      --tiffany-light: #E0F7F6;
+      --slate: #333333;
+      --bg: #f7fbfb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at top left, var(--tiffany-light), transparent 35%),
+                  radial-gradient(circle at bottom right, #dff7ff, transparent 35%),
+                  var(--bg);
+      color: var(--slate);
+      min-height: 100vh;
+    }
+
+    header {
+      text-align: center;
+      padding: 48px 20px 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 4rem);
+      color: var(--tiffany-dark);
+      letter-spacing: 0.5px;
+    }
+
+    .subtitle {
+      margin-top: 12px;
+      font-size: 1.05rem;
+      color: #555;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .search-box {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(10, 186, 181, 0.2);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.08);
+      display: grid;
+      gap: 16px;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+    }
+
+    input {
+      width: 100%;
+      font-size: 1.1rem;
+      padding: 14px 16px;
+      border: 2px solid var(--tiffany-light);
+      border-radius: 16px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--tiffany);
+    }
+
+    button {
+      border: none;
+      border-radius: 16px;
+      padding: 0 24px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: white;
+      background: var(--tiffany-dark);
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--tiffany);
+    }
+
+    .options {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      color: #555;
+      font-size: 0.95rem;
+    }
+
+    .stats {
+      margin: 20px 0;
+      color: #555;
+      font-weight: 600;
+    }
+
+    .result {
+      background: white;
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 16px;
+      border-left: 6px solid var(--tiffany);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    }
+
+    .meta {
+      font-weight: 700;
+      color: var(--tiffany-dark);
+      margin-bottom: 10px;
+    }
+
+    .episode-link {
+      color: var(--tiffany-dark);
+      text-decoration: none;
+      border-bottom: 2px solid rgba(10, 186, 181, 0.35);
+    }
+
+    .episode-link:hover {
+      color: var(--tiffany);
+      border-bottom-color: var(--tiffany);
+    }
+
+    .external-note {
+      margin-left: 8px;
+      font-size: 0.85rem;
+      color: #777;
+      font-weight: 500;
+    }
+
+    .context {
+      line-height: 1.8;
+      white-space: pre-wrap;
+      font-size: 1rem;
+    }
+
+    mark {
+      background: #fff2a8;
+      padding: 0 3px;
+      border-radius: 4px;
+    }
+
+    .empty {
+      text-align: center;
+      color: #777;
+      margin-top: 40px;
+    }
+
+    @media (max-width: 640px) {
+      .input-row {
+        grid-template-columns: 1fr;
+      }
+
+      button {
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Avatar: The Last Airbender Corpus</h1>
+    <p class="subtitle">Search words or phrases across Book One, Book Two, and Book Three.</p>
+  </header>
+
+  <main>
+    <section class="search-box">
+      <div class="input-row">
+        <input id="queryInput" type="text" placeholder="Enter a word or phrase, e.g. honor, fire nation, yip-yip" />
+        <button id="searchBtn">Search</button>
+      </div>
+
+      <div class="options">
+        <label>
+          <input type="checkbox" id="wholeWord" checked />
+          Whole word for single-word search
+        </label>
+
+        <label>
+          <input type="checkbox" id="caseSensitive" />
+          Case sensitive
+        </label>
+      </div>
+    </section>
+
+    <div id="stats" class="stats"></div>
+    <section id="results"></section>
+  </main>
+
+  <script>
+    const queryInput = document.getElementById("queryInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const resultsEl = document.getElementById("results");
+    const statsEl = document.getElementById("stats");
+    const wholeWordEl = document.getElementById("wholeWord");
+    const caseSensitiveEl = document.getElementById("caseSensitive");
+
+
+    function escapeHTML(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function getTranscriptUrl(ep) {
+      const wikiTitle = ep.wiki_title || `Transcript:${ep.title || ""}`;
+      const encodedTitle = encodeURIComponent(wikiTitle).replace(/%20/g, "_");
+      return `https://avatar.fandom.com/wiki/${encodedTitle}`;
+    }
+
+    function escapeRegExp(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function buildRegex(query) {
+      const escaped = escapeRegExp(query.trim());
+      const flags = caseSensitiveEl.checked ? "g" : "gi";
+
+      if (!escaped) return null;
+
+      const isSingleWord = /^[A-Za-z'-]+$/.test(query.trim());
+
+      if (isSingleWord && wholeWordEl.checked) {
+        return new RegExp(`\\b${escaped}\\b`, flags);
+      }
+
+      return new RegExp(escaped, flags);
+    }
+
+    function getContext(text, matchIndex, matchLength, windowSize = 170) {
+      const start = Math.max(0, matchIndex - windowSize);
+      const end = Math.min(text.length, matchIndex + matchLength + windowSize);
+
+      let context = text.slice(start, end);
+
+      if (start > 0) context = "..." + context;
+      if (end < text.length) context = context + "...";
+
+      return context;
+    }
+
+    function highlight(text, regex) {
+      return text.replace(regex, match => `<mark>${match}</mark>`);
+    }
+
+    function searchCorpus() {
+      const query = queryInput.value.trim();
+      const regex = buildRegex(query);
+
+      resultsEl.innerHTML = "";
+      statsEl.textContent = "";
+
+      if (!query || !regex) {
+        resultsEl.innerHTML = `<p class="empty">Please enter a word or phrase.</p>`;
+        return;
+      }
+
+      const hits = [];
+
+      ATLA_CORPUS.forEach(ep => {
+        const text = ep.text || "";
+        let match;
+
+        regex.lastIndex = 0;
+
+        while ((match = regex.exec(text)) !== null) {
+          const context = getContext(text, match.index, match[0].length);
+          const highlightedContext = highlight(context, buildRegex(query));
+
+          hits.push({
+            book: ep.book,
+            episode: ep.episode,
+            title: ep.title,
+            wikiTitle: ep.wiki_title || `Transcript:${ep.title}`,
+            url: getTranscriptUrl(ep),
+            context: highlightedContext
+          });
+
+          // 避免空字串造成無限迴圈
+          if (match.index === regex.lastIndex) regex.lastIndex++;
+        }
+      });
+
+      statsEl.textContent = `Found ${hits.length} result(s) for "${query}".`;
+
+      if (hits.length === 0) {
+        resultsEl.innerHTML = `<p class="empty">No results found.</p>`;
+        return;
+      }
+
+      resultsEl.innerHTML = hits.map(hit => `
+        <article class="result">
+          <div class="meta">
+            ${escapeHTML(hit.book)}｜Episode ${escapeHTML(hit.episode)}｜
+            <a class="episode-link" href="${escapeHTML(hit.url)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHTML(hit.wikiTitle)}">
+              ${escapeHTML(hit.title)}
+            </a>
+            <span class="external-note">↗ Transcript</span>
+          </div>
+          <div class="context">${hit.context}</div>
+        </article>
+      `).join("");
+    }
+
+    searchBtn.addEventListener("click", searchCorpus);
+
+    queryInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        searchCorpus();
+      }
+    });
+  </script>
+</body>
+</html>
