@@ -1,0 +1,1 @@
+執行 build_atla_corpus.py 後，這裡會產生 atla_corpus.json 和 atla_corpus.js。
